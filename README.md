@@ -24,7 +24,7 @@
 | **LV 1-④** | 컨트롤러 테스트 코드 수정                         | JUnit 5, MockMvc |
 | **LV 1-⑤** | AOP 어드바이스 실행 시점 버그 수정                  | Spring AOP |
 | **LV 2-⑥** | JPA Cascade로 담당자 자동 등록                 | JPA Cascade |
-| **LV 2-⑦** | 댓글 조회 N+1 문제 해결                        | JPQL Fetch Join |
+| **LV 2-⑦** | 댓글 조회 N+1 문제 해결                        | JPQL DTO 프로젝션 |
 | **LV 2-⑧** | JPQL → QueryDSL 전환                     | QueryDSL |
 | **LV 2-⑨** | Filter/Resolver → Spring Security 전환   | Spring Security |
 | **LV 3-⑩** | QueryDSL 고급 검색 API (Projections + 페이징) | QueryDSL |
@@ -333,16 +333,25 @@ SELECT * FROM users WHERE id = 2;
 
 **수정 방법**
 
-JPQL에 `JOIN FETCH`를 추가해 댓글과 유저를 한 번에 가져옵니다.
+JPQL에서 댓글과 유저를 조인해 필요한 필드만 DTO로 한 번에 조회합니다.
 
 ```java
-@Query("SELECT c FROM Comment c JOIN FETCH c.user WHERE c.todo.id = :todoId")
-List<Comment> findByTodoIdWithUser(@Param("todoId") Long todoId);
+@Query("""
+       SELECT new org.example.expert.domain.comment.dto.response.CommentResponse(
+                  c.id,
+                  c.contents,
+                  new org.example.expert.domain.user.dto.response.UserResponse(u.id, u.email)
+                  )
+       FROM Comment c
+       JOIN c.user u
+       WHERE c.todo.id = :todoId
+       """)
+List<CommentResponse> findByTodoIdWithUser(@Param("todoId") Long todoId);
 ```
 
 ```sql
 -- 개선 후: 단 1번의 쿼리로 해결
-SELECT c.*, u.*
+SELECT c.id, c.contents, u.id, u.email
 FROM comments c
 INNER JOIN users u ON c.user_id = u.id
 WHERE c.todo_id = ?;
